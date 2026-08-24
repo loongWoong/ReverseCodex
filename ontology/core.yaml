@@ -1,0 +1,74 @@
+# ReverseCodex 通用软件本体 (Generic Software Ontology)
+# design-v2: 第一层——稳定、与项目无关的认知框架。
+# 定义"这个软件世界如何被理解"：有哪些概念、允许哪些关系、有哪些约束模板。
+# 本文件为 JSON 兼容 YAML，可被 stdlib json 直接解析（无 PyYAML 依赖）。
+
+version: 1
+layer: generic
+description: 通用软件本体——所有项目共享的稳定概念体系
+
+# 概念（知识图谱的节点类型）。每个概念都应能从代码中找到事实证据。
+concepts:
+  - name: Module
+    desc: 一个目录/包级可部署单元
+  - name: Component
+    desc: 承担一类业务能力的内聚单元（如一个 Service 类）
+  - name: Function
+    desc: 可被调用的最小逻辑单元（函数/方法）
+  - name: API
+    desc: 对外暴露的入口（HTTP 路由 / 命令行 / RPC）
+  - name: DataEntity
+    desc: 持久化或传输的数据结构（模型/表/DTO）
+  - name: Event
+    desc: 系统内或跨系统传递的异步信号
+  - name: Flow
+    desc: 一条端到端业务能力主线（由多个步骤组成）
+  - name: Rule
+    desc: 业务规则或约束（必须/禁止/允许）
+  - name: Requirement
+    desc: 来自人类意图的需求条目
+  - name: Test
+    desc: 验证某单元/行为正确性的测试
+  - name: ExternalSystem
+    desc: 项目之外的依赖（支付渠道/第三方 API）
+  - name: Config
+    desc: 影响运行时行为的配置项
+
+# 关系（知识图谱的边类型）。方向约定：subject --relation--> object
+relations:
+  - name: contains
+    desc: 包含（Module contains Component，Flow contains Function）
+  - name: depends_on
+    desc: 依赖（编译期/运行期需要对方）
+  - name: calls
+    desc: 直接调用
+  - name: reads
+    desc: 读取数据
+  - name: writes
+    desc: 写入数据
+  - name: triggers
+    desc: 触发（同步或异步引发后续动作）
+  - name: implements
+    desc: 实现（代码符号实现某个能力/概念）
+  - name: satisfies
+    desc: 满足（Flow/Component 满足某 Requirement）
+  - name: tested_by
+    desc: 被测试覆盖
+  - name: affects
+    desc: 影响（变更会波及）
+  - name: constrained_by
+    desc: 受约束（受某 Rule 约束）
+  - name: participates_in
+    desc: 参与（代码符号参与某 Flow）
+
+# 约束模板（架构守护的通用规则骨架）。具体判定在验证层执行。
+constraints:
+  - id: api_not_direct_repo
+    desc: API 不应直接访问数据层（应经 Component）
+    severity: medium
+  - id: every_flow_has_steps
+    desc: 每条 Flow 应至少包含一个实现步骤
+    severity: high
+  - id: requirement_traceable
+    desc: 每条 Requirement 应能被代码符号满足（satisfies）
+    severity: high

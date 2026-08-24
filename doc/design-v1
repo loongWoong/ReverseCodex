@@ -1,0 +1,2162 @@
+你这个问题我非常认同，而且我认为它其实比“做一个 AI 代码分析器”更有价值。
+
+你真正要解决的不是：
+
+> **“让 AI 看懂我的代码。”**
+
+而是：
+
+> **“让 AI 持续维护一份关于这个项目的‘可验证的心智模型’，并且代码每次变化时，这份心智模型能够自动更新，同时告诉我：哪里变了、为什么变、影响了什么、有没有偏离原始意图。”**
+
+这和 Codex 正好是两个方向：
+
+```text
+Codex：
+人类意图
+   ↓
+LLM 理解
+   ↓
+规划
+   ↓
+调用工具
+   ↓
+修改代码
+   ↓
+验证
+   ↓
+复杂系统
+```
+
+你要做的是：
+
+```text
+复杂系统
+   ↓
+代码事实提取
+   ↓
+结构理解
+   ↓
+运行逻辑推理
+   ↓
+业务语义归纳
+   ↓
+形成“项目心智模型”
+   ↓
+代码发生变化
+   ↓
+增量影响分析
+   ↓
+更新心智模型
+   ↓
+对照原始意图
+   ↓
+发现缺口 / 偏差 / 风险
+```
+
+我会把这个系统叫做：
+
+> **Reverse Codex / Codebase Intelligence Agent**
+>
+> 或者更直白一点：
+>
+> **“代码 → 架构 → 意图”反向 Agent**
+
+而且我建议你**不要直接把 Codex 改造成这个工具**。应该借鉴 Codex 的 Agent Harness 思想，但建立一个完全不同的“分析状态模型”。
+
+---
+
+# 一、先把你的真正需求定义清楚
+
+你现在 Vibe Coding 最大的问题，不是代码越来越多。
+
+真正的问题是：
+
+```text
+代码规模
+   ↑
+   │
+   │       ┌───────────────┐
+   │       │ 代码实现      │
+   │       └───────────────┘
+   │              ↑
+   │              │
+   │       ┌───────────────┐
+   │       │ AI生成逻辑    │
+   │       └───────────────┘
+   │
+   └────────────────────────→ 时间
+```
+
+而你的“人脑理解能力”没有同步增长。
+
+最终形成：
+
+```text
+我知道这个项目“能干什么”
+        ↓
+但不知道
+“它为什么这么干”
+        ↓
+更不知道
+“改这里会不会影响那里”
+        ↓
+更不知道
+“现在代码是不是已经偏离了最开始的设计”
+```
+
+这就是 Vibe Coding 的**认知债务（Cognitive Debt）**。
+
+传统技术债：
+
+> 代码越来越难维护。
+
+你这个问题实际上更进一步：
+
+> **代码越来越难“理解”。**
+
+所以你的工具最核心的目标应该不是：
+
+**Code Documentation**
+
+而是：
+
+# Cognitive Control System
+
+即：
+
+> **把一个大型代码库压缩成一个人能够持续掌控的认知模型。**
+
+---
+
+# 二、我建议整个系统不要以“文件”为中心
+
+这是整个设计里最重要的一点。
+
+很多代码分析工具都是：
+
+```text
+项目
+ ↓
+目录
+ ↓
+文件
+ ↓
+函数
+ ↓
+代码
+```
+
+这对你帮助有限。
+
+因为你真正关心的是：
+
+```text
+用户需求
+   ↓
+业务能力
+   ↓
+系统模块
+   ↓
+核心流程
+   ↓
+关键决策
+   ↓
+代码实现
+   ↓
+数据
+   ↓
+外部依赖
+```
+
+所以你的系统核心数据结构应该是：
+
+# “项目知识图谱”
+
+而不是：
+
+# “代码文件树”
+
+---
+
+# 三、整个系统我建议拆成 5 层
+
+```text
+┌──────────────────────────────────────┐
+│              用户意图层               │
+│                                      │
+│  我到底想做什么？                      │
+│  有哪些业务规则？                      │
+│  有哪些明确边界？                      │
+└─────────────────┬────────────────────┘
+                  ↓
+┌──────────────────────────────────────┐
+│              认知模型层               │
+│                                      │
+│  核心业务流程                         │
+│  功能模块                             │
+│  关键规则                             │
+│  数据模型                             │
+│  系统边界                             │
+│  架构决策                             │
+└─────────────────┬────────────────────┘
+                  ↓
+┌──────────────────────────────────────┐
+│              逻辑图谱层               │
+│                                      │
+│  Symbol                              │
+│  Call Graph                          │
+│  Dependency Graph                    │
+│  Data Flow                           │
+│  Event Flow                          │
+│  API Flow                            │
+└─────────────────┬────────────────────┘
+                  ↓
+┌──────────────────────────────────────┐
+│              代码事实层               │
+│                                      │
+│  AST                                 │
+│  imports                             │
+│  functions                           │
+│  classes                             │
+│  routes                              │
+│  SQL                                 │
+│  config                              │
+│  tests                               │
+└─────────────────┬────────────────────┘
+                  ↓
+┌──────────────────────────────────────┐
+│              Git / Runtime            │
+│                                      │
+│  commit                              │
+│  diff                                │
+│  test                                │
+│  logs                                │
+│  trace                               │
+└──────────────────────────────────────┘
+```
+
+然后让 LLM 在这些层之间工作。
+
+---
+
+# 四、Codex 给你的最大启发，不是 Tool，而是 Agent Loop
+
+OpenAI 自己对 Codex 的核心定义就是 Agent Loop：
+
+> 用户输入 → 模型 → 工具 → 工具结果 → 模型 → …… → 最终结果。
+
+而且一次 turn 可以包含大量模型推理和工具调用；Codex 还专门处理上下文压缩、状态管理等问题。([OpenAI][1])
+
+所以你完全可以把它反转。
+
+Codex：
+
+```text
+Goal
+ ↓
+Reason
+ ↓
+Tool
+ ↓
+Observe
+ ↓
+Reason
+ ↓
+Tool
+```
+
+你的系统：
+
+```text
+Codebase
+ ↓
+Observe
+ ↓
+Reason
+ ↓
+Evidence Tool
+ ↓
+Hypothesis
+ ↓
+Verification
+ ↓
+Knowledge Update
+ ↓
+Impact Analysis
+ ↓
+Intent Comparison
+```
+
+我建议你的 Agent Loop 直接设计成：
+
+# Observe → Map → Hypothesize → Verify → Record → Impact
+
+例如：
+
+```text
+Git Diff
+   ↓
+发现 PaymentService.java 修改
+   ↓
+Map
+   ↓
+找到 PaymentService.process()
+   ↓
+Hypothesize
+   ↓
+“支付失败重试逻辑发生变化”
+   ↓
+Verify
+   ├─ 查看调用方
+   ├─ 查看异常处理
+   ├─ 查看测试
+   ├─ 查看配置
+   └─ 查看相关 DB 状态
+   ↓
+Record
+   ↓
+更新“支付流程”知识模型
+   ↓
+Impact
+   ↓
+发现：
+订单状态
+支付状态
+退款逻辑
+通知逻辑
+都可能受到影响
+```
+
+这就比普通“代码解释 AI”高一个层级。
+
+---
+
+# 五、但是有一个非常重要的原则
+
+## 千万不要让 LLM 直接成为“事实来源”
+
+这是这种系统最容易失败的地方。
+
+如果你简单做：
+
+```text
+把整个项目丢给 GPT
+↓
+让 GPT 写架构文档
+```
+
+最后一定会出现：
+
+> 看起来非常合理，但有一部分其实是 AI 猜的。
+
+你的系统要建立一个非常严格的：
+
+# Evidence Hierarchy
+
+我建议：
+
+```text
+Level 1：实际代码
+       ↓
+Level 2：AST / Static Analysis
+       ↓
+Level 3：Runtime Trace / Test
+       ↓
+Level 4：配置 / API / DB Schema
+       ↓
+Level 5：Git History
+       ↓
+Level 6：开发者明确意图
+       ↓
+Level 7：LLM 推断
+```
+
+最终输出必须标明：
+
+```text
+事实
+推断
+猜测
+```
+
+例如：
+
+```text
+【确定】
+
+PaymentService.process()
+调用：
+OrderService.updateStatus()
+
+证据：
+PaymentService.java:183
+```
+
+而不是：
+
+```text
+PaymentService负责管理整个订单支付流程
+```
+
+这种话很可能只是模型总结。
+
+应该变成：
+
+```text
+【推断】
+
+PaymentService 似乎承担支付状态转换职责。
+
+依据：
+1. process()
+2. updatePaymentStatus()
+3. PaymentRepository.save()
+4. 3个测试用例
+```
+
+甚至：
+
+```text
+置信度：87%
+```
+
+这样你的工具才能真正成为“第二大脑”，而不是另一个会胡编的 AI。
+
+---
+
+# 六、真正的核心：建立“代码 → 语义”的双向映射
+
+这是整个产品最关键的数据结构。
+
+例如：
+
+```text
+业务概念
+
+【订单支付流程】
+       │
+       ├── 创建支付
+       │
+       ├── 支付中
+       │
+       ├── 支付成功
+       │
+       ├── 支付失败
+       │
+       └── 超时关闭
+```
+
+下面挂：
+
+```text
+PaymentController
+PaymentService
+PaymentRepository
+PaymentStateMachine
+PaymentTimeoutJob
+```
+
+再往下：
+
+```text
+PaymentService.process()
+PaymentService.retry()
+PaymentStateMachine.transition()
+```
+
+最终：
+
+```text
+PaymentService.java:120-198
+```
+
+于是形成：
+
+```text
+业务概念
+   ↓
+业务流程
+   ↓
+系统模块
+   ↓
+代码符号
+   ↓
+代码位置
+```
+
+这就非常关键。
+
+因为以后改代码：
+
+```text
+PaymentService.retry()
+```
+
+系统不是只告诉你：
+
+> “PaymentService.java 修改了。”
+
+而是：
+
+> “支付失败重试策略改变了。”
+
+然后继续：
+
+```text
+影响：
+支付流程
+订单状态
+库存冻结
+消息通知
+退款逻辑
+```
+
+---
+
+# 七、我建议建立一套“语义图谱”
+
+例如：
+
+```text
+Node
+
+Project
+Module
+Feature
+UseCase
+Flow
+Rule
+Entity
+Service
+Function
+API
+Event
+Database
+ExternalService
+Config
+Test
+Requirement
+Decision
+```
+
+Edge：
+
+```text
+CONTAINS
+CALLS
+DEPENDS_ON
+READS
+WRITES
+EMITS
+CONSUMES
+IMPLEMENTS
+TRIGGERS
+VALIDATES
+TESTS
+AFFECTS
+REQUIRES
+CONTRADICTS
+```
+
+最后形成：
+
+```text
+                   Requirement
+                       │
+                       ↓
+                    Feature
+                       │
+                       ↓
+                      Flow
+                  ↙    ↓    ↘
+              Service  API  Event
+                 ↓      ↓     ↓
+              Function Function
+                  ↓
+                Entity
+                  ↓
+               Database
+```
+
+这已经不是普通的代码知识库了。
+
+这是一个：
+
+# Software Knowledge Graph
+
+---
+
+# 八、然后解决你最在意的：“代码变了，我不用重新理解全部项目”
+
+这里就要借鉴 Codex 的 Context Management 思想。
+
+Codex 本身也需要面对长对话越来越长的问题，所以会进行 context compaction，而不是无限把历史全部塞给模型。([OpenAI][1])
+
+你的工具应该反过来设计：
+
+# Incremental Intelligence
+
+第一次：
+
+```text
+扫描整个项目
+```
+
+得到：
+
+```text
+Project Knowledge Graph v1
+```
+
+以后：
+
+```text
+git diff
+```
+
+只分析变化部分。
+
+比如：
+
+```text
+commit abc123
+
+修改：
+
+PaymentService.java
+PaymentController.java
+payment-config.yaml
+```
+
+系统执行：
+
+```text
+Diff Analyzer
+      ↓
+Symbol Resolver
+      ↓
+Impact Graph
+      ↓
+Semantic Analyzer
+      ↓
+Knowledge Update
+```
+
+而不是：
+
+```text
+重新读取整个项目
+```
+
+---
+
+# 九、这里可以借鉴 Codex 的 Tool 系统
+
+Codex 当前仓库把工具、协议、session、state 等拆成多个层，`core` 是主要业务核心；协议层使用 Submission Queue / Event Queue 的方式让 client 和 agent 异步通信。([GitHub][2])
+
+你也应该采用类似架构：
+
+```text
+Analyzer Agent
+      │
+      ├── get_repo_tree()
+      ├── get_git_diff()
+      ├── get_symbol()
+      ├── find_references()
+      ├── find_callers()
+      ├── find_callees()
+      ├── inspect_test()
+      ├── inspect_config()
+      ├── trace_runtime()
+      ├── query_knowledge_graph()
+      └── update_knowledge()
+```
+
+但是：
+
+# 你的 Tool 不应该主要是“编辑代码”
+
+而应该是：
+
+> **调查代码。**
+
+这就是你和 Codex 最大的结构差异。
+
+---
+
+# 十、你的 Agent 最重要的能力其实是“调查”
+
+例如：
+
+```text
+用户：
+
+这个项目现在的订单取消流程是怎么样的？
+```
+
+Agent 不应该立刻：
+
+```text
+LLM：
+“订单取消流程大概是……”
+```
+
+而应该：
+
+```text
+Investigate Agent
+
+1. 找到 CancelOrder API
+2. 找 Controller
+3. 找 Service
+4. 找状态转换
+5. 找数据库更新
+6. 找异步事件
+7. 找 MQ consumer
+8. 找相关测试
+9. 找定时任务
+10. 生成流程
+```
+
+于是变成：
+
+```text
+POST /order/cancel
+       ↓
+OrderController.cancel()
+       ↓
+OrderService.cancel()
+       ↓
+OrderStateMachine
+       ↓
+CANCELLED
+       ↓
+Transaction.commit()
+       ↓
+OrderCancelledEvent
+       ↓
+ ┌─────┼────────┐
+ ↓     ↓        ↓
+库存   通知     退款
+```
+
+这才是你需要的。
+
+---
+
+# 十一、再进一步：建立“主流程模型”
+
+你特别提到：
+
+> 梳理出项目核心主流程
+
+这个不要让 AI 随便总结。
+
+我建议项目级别维护：
+
+```text
+PROJECT_CORE_FLOWS
+```
+
+比如一个电商：
+
+```text
+F01 用户注册
+F02 商品浏览
+F03 下单
+F04 支付
+F05 发货
+F06 收货
+F07 售后
+F08 退款
+```
+
+每条 Flow 再有：
+
+```text
+Flow
+
+name
+business_goal
+entry_points
+steps
+state_transitions
+data_changes
+events
+external_dependencies
+failure_paths
+boundary_conditions
+tests
+source_evidence
+confidence
+```
+
+这样你就得到了一份：
+
+> **真正从代码推导出来的系统流程图。**
+
+---
+
+# 十二、还有一个很重要的概念：系统“不应该只描述做了什么”，还要描述“不允许做什么”
+
+你提到了：
+
+> 功能边界、注意事项
+
+这部分我觉得非常重要。
+
+比如：
+
+```text
+支付流程
+```
+
+AI 不仅需要知道：
+
+```text
+支付成功 → 订单变成 PAID
+```
+
+还要知道：
+
+```text
+禁止：
+
+CANCELLED → PAID
+
+允许：
+
+PENDING → PAID
+PENDING → FAILED
+```
+
+所以知识模型里面应该存在：
+
+# Invariant
+
+例如：
+
+```text
+Invariant:
+订单取消后不能再次支付
+
+Source:
+OrderStateMachine
+
+Evidence:
+OrderStateMachine.java:82
+```
+
+或者：
+
+```text
+Invariant:
+退款金额不得超过实际支付金额
+```
+
+这样代码变动时：
+
+```text
+开发者修改：
+
+refundAmount = requestedAmount
+```
+
+Analyzer：
+
+```text
+⚠️ 潜在规则破坏
+
+原有 invariant：
+
+refundAmount <= paidAmount
+
+当前实现：
+
+refundAmount = requestedAmount
+
+风险：
+可能导致超额退款
+```
+
+这一下就从“代码解释工具”变成了：
+
+# AI Architecture Guard
+
+---
+
+# 十三、你提到的“根据我的意图分析缺口和偏差度”，我建议单独做一层
+
+这个实际上非常有价值。
+
+你需要建立两个模型：
+
+```text
+INTENT MODEL
+        │
+        │ compare
+        ↓
+IMPLEMENTATION MODEL
+```
+
+例如：
+
+### 人类意图
+
+```text
+需求：
+
+用户取消订单后：
+1. 释放库存
+2. 关闭支付
+3. 发送通知
+4. 30分钟内允许取消
+```
+
+系统代码分析：
+
+```text
+实际实现：
+
+✓ 释放库存
+✓ 关闭支付
+✓ 发送通知
+✗ 30分钟限制不存在
+```
+
+最后：
+
+```text
+Intent Alignment
+
+完成度：75%
+
+缺口：
+1. 取消时间窗口未实现
+
+风险：
+中
+
+影响模块：
+OrderService
+OrderPolicy
+API Validation
+```
+
+这才是你所说的：
+
+> **对比我的意图，分析缺口和偏差度。**
+
+---
+
+# 十四、偏差度不要用一个简单的 0～100 分
+
+我建议做成：
+
+```text
+Intent Coverage
+```
+
+并拆成：
+
+```text
+功能覆盖       92%
+流程覆盖       87%
+规则覆盖       71%
+边界覆盖       64%
+异常覆盖       53%
+测试覆盖       78%
+```
+
+最终：
+
+```text
+                 意图符合度
+
+功能        ██████████████████ 92%
+流程        █████████████████  87%
+规则        ██████████████     71%
+边界        ████████████       64%
+异常        ██████████         53%
+```
+
+这比一个“83分”有用得多。
+
+---
+
+# 十五、再往前一步：把 Git 变成“项目认知变化引擎”
+
+这是我认为这个产品最有意思的部分。
+
+每一个 commit：
+
+```text
+Commit
+ ↓
+Diff
+ ↓
+Affected Symbols
+ ↓
+Affected Concepts
+ ↓
+Affected Flows
+ ↓
+Affected Rules
+ ↓
+Affected Requirements
+```
+
+例如：
+
+```text
+Commit 82fae3
+
+修改：
+PaymentService.retry()
+```
+
+系统自动生成：
+
+```text
+代码变化
+     ↓
+支付重试机制
+     ↓
+支付流程 F04
+     ↓
+支付失败策略
+     ↓
+订单状态转换
+     ↓
+相关业务规则
+     ↓
+测试
+```
+
+于是每次代码变化，你都得到一个：
+
+# Cognitive Diff
+
+不是 Git Diff。
+
+而是：
+
+```text
+昨天：
+
+“支付失败后最多重试3次”
+
+今天：
+
+“支付失败后最多重试5次”
+
+影响：
+
+F04 支付流程
+PaymentService
+PaymentRetryPolicy
+
+潜在影响：
+
+支付渠道成本
+支付延迟
+订单关闭时间
+
+意图偏差：
+
+无
+```
+
+---
+
+# 十六、甚至可以做“架构漂移检测”
+
+长期 Vibe Coding 最大的问题之一是：
+
+```text
+最初架构
+     ↓
+第100次AI修改
+     ↓
+第300次AI修改
+     ↓
+第700次AI修改
+     ↓
+现在
+```
+
+结果：
+
+```text
+原架构：
+
+Controller
+ ↓
+Service
+ ↓
+Repository
+```
+
+几年后：
+
+```text
+Controller
+ ↓
+Service
+ ↓
+Repository
+ ↓
+Service
+ ↓
+Controller
+ ↓
+Utils
+ ↓
+Repository
+```
+
+你的系统应该检测：
+
+```text
+Architecture Drift
+
+规则：
+Controller 不应直接访问 Repository
+
+发现：
+UserController.java:183
+    ↓
+UserRepository.save()
+
+严重程度：
+Medium
+```
+
+甚至：
+
+```text
+循环依赖：
+
+A → B → C → A
+```
+
+---
+
+# 十七、然后你就会发现：这个系统其实应该有 4 个 Agent
+
+而不是一个超级 Prompt。
+
+我会这么设计：
+
+```text
+                 ┌──────────────────┐
+                 │   Orchestrator    │
+                 └────────┬─────────┘
+                          │
+         ┌────────────────┼────────────────┐
+         ↓                ↓                ↓
+   Structure Agent    Semantic Agent   Intent Agent
+         │                │                │
+         ↓                ↓                ↓
+      Code Graph       Flow Model       Requirement
+                          │
+                          ↓
+                   Verification Agent
+```
+
+### 1. Structure Agent
+
+回答：
+
+> 代码实际上是什么结构？
+
+负责：
+
+```text
+AST
+Symbol
+Import
+Call
+Dependency
+DataFlow
+```
+
+### 2. Semantic Agent
+
+回答：
+
+> 这些代码到底在干什么？
+
+负责：
+
+```text
+业务能力
+核心流程
+规则
+状态机
+事件
+边界
+```
+
+### 3. Intent Agent
+
+回答：
+
+> 用户原本想要什么？
+
+负责：
+
+```text
+PRD
+Prompt
+Requirement
+README
+Issues
+User Intent
+```
+
+### 4. Verification Agent
+
+回答：
+
+> 上面三者是不是一致？
+
+负责：
+
+```text
+代码 ↔ 语义
+语义 ↔ 意图
+代码 ↔ 测试
+代码 ↔ 架构
+```
+
+---
+
+# 十八、为什么一定要多 Agent，而不是一个大模型？
+
+因为这几个问题本质上不同。
+
+例如：
+
+```text
+“这个函数调用了谁？”
+```
+
+这是静态分析问题。
+
+不应该问 GPT。
+
+应该：
+
+```text
+AST / LSP / Tree-sitter
+```
+
+直接得到。
+
+而：
+
+```text
+“这个流程代表什么业务？”
+```
+
+才适合 LLM。
+
+而：
+
+```text
+“有没有违反需求？”
+```
+
+应该：
+
+```text
+LLM + Knowledge Graph + Evidence
+```
+
+一起判断。
+
+所以：
+
+# 能确定的事情，用程序确定。
+
+# 不能确定的事情，让模型推理。
+
+这是整个系统质量的关键。
+
+---
+
+# 十九、代码解析层，我建议不要一开始就依赖 LLM
+
+第一层最好：
+
+```text
+Tree-sitter
+LSP
+AST
+Git
+ripgrep
+语言分析器
+```
+
+抽取：
+
+```text
+Function
+Class
+Method
+Import
+Call
+Type
+Route
+SQL
+Event
+Config
+Test
+```
+
+例如：
+
+```text
+PaymentService.java
+
+Class:
+PaymentService
+
+Methods:
+process()
+retry()
+refund()
+
+Calls:
+OrderService.updateStatus()
+PaymentRepository.save()
+
+Reads:
+PaymentConfig.retryCount
+
+Emits:
+PaymentSucceededEvent
+PaymentFailedEvent
+```
+
+这些全部是事实。
+
+然后把这些事实交给 LLM。
+
+---
+
+# 二十、LLM 真正做的是“压缩和解释”
+
+这实际上和人类架构师很像。
+
+1000行代码：
+
+```text
+↓
+事实抽取
+
+300个Symbol
+
+↓
+图谱
+
+30个关键关系
+
+↓
+LLM
+
+5个业务概念
+
+↓
+最终
+
+1个核心流程
+```
+
+也就是说：
+
+# LLM 是认知压缩器
+
+而不是代码数据库。
+
+---
+
+# 二十一、我甚至建议你的核心数据库不要用普通 Vector DB
+
+这是一个容易踩的坑。
+
+如果你用：
+
+```text
+代码
+↓
+Embedding
+↓
+Vector DB
+↓
+RAG
+```
+
+最后得到的是：
+
+> “语义搜索代码”
+
+而不是：
+
+> “理解项目”。
+
+你真正需要的是：
+
+```text
+Graph DB
++
+Vector DB
++
+Document Store
+```
+
+例如：
+
+```text
+Neo4j / PostgreSQL
+   +
+pgvector
+   +
+Git / Files
+```
+
+Graph：
+
+```text
+谁调用谁
+谁影响谁
+谁实现谁
+谁测试谁
+```
+
+Vector：
+
+```text
+语义相似
+需求相似
+历史决策相似
+```
+
+Document：
+
+```text
+代码
+PRD
+README
+Git commit
+测试报告
+```
+
+三者联合。
+
+---
+
+# 二十二、核心知识对象，我建议至少有这些
+
+```text
+Project
+Module
+Component
+
+Feature
+UseCase
+Flow
+
+Entity
+State
+Rule
+Invariant
+
+Function
+Class
+API
+Event
+Job
+
+Requirement
+Decision
+Constraint
+
+Test
+Config
+ExternalDependency
+```
+
+每个对象都有：
+
+```text
+id
+name
+description
+
+evidence[]
+confidence
+
+created_at
+updated_at
+version
+
+source_type
+```
+
+例如：
+
+```json
+{
+  "id": "flow.payment",
+  "type": "flow",
+  "name": "支付流程",
+  "confidence": 0.93,
+
+  "evidence": [
+    "PaymentController.java:20-86",
+    "PaymentService.java:100-240",
+    "PaymentStateMachine.java:30-120"
+  ]
+}
+```
+
+这就非常重要。
+
+---
+
+# 二十三、然后你的整个系统其实变成了一个“持续推理系统”
+
+第一次启动：
+
+```text
+SCAN
+ ↓
+INDEX
+ ↓
+ANALYZE
+ ↓
+BUILD GRAPH
+ ↓
+BUILD FLOW
+ ↓
+BUILD RULES
+ ↓
+BUILD INTENT
+```
+
+形成：
+
+```text
+Project Model v1
+```
+
+之后：
+
+```text
+Git Commit
+     ↓
+Change Detection
+     ↓
+Impact Analysis
+     ↓
+Partial Re-analysis
+     ↓
+Knowledge Update
+     ↓
+Consistency Check
+```
+
+得到：
+
+```text
+Project Model v2
+```
+
+所以你的“文档”并不是手写出来的。
+
+而是：
+
+# Knowledge State
+
+---
+
+# 二十四、这时候你每天的 Vibe Coding 就会变成这样
+
+你原来的工作：
+
+```text
+需求
+ ↓
+Codex
+ ↓
+疯狂写
+ ↓
+跑起来
+ ↓
+继续改
+ ↓
+最后：
+
+“卧槽，这项目现在到底是什么？”
+```
+
+你的新流程：
+
+```text
+需求
+ ↓
+Codex Vibe Coding
+ ↓
+代码变化
+ ↓
+Reverse Agent 自动分析
+ ↓
+更新 Project Model
+ ↓
+显示：
+```
+
+例如：
+
+```text
+┌──────────────────────────────┐
+│ 项目当前状态                  │
+├──────────────────────────────┤
+│ 核心流程：12                  │
+│ 核心模块：18                  │
+│ 关键规则：37                  │
+│ 架构约束：11                  │
+│ 高风险区域：4                 │
+└──────────────────────────────┘
+```
+
+然后：
+
+```text
+本次修改
+
+支付模块
+   ↓
+影响 3 个核心流程
+   ↓
+影响 7 个模块
+   ↓
+影响 4 个业务规则
+   ↓
+发现 1 个潜在偏差
+```
+
+这就是你真正想要的东西。
+
+---
+
+# 二十五、我建议再增加一个非常关键的东西：Risk Score
+
+不是所有代码变化都一样。
+
+例如：
+
+```text
+修改 UI Button
+```
+
+可能：
+
+```text
+Impact Score = 2
+```
+
+但是：
+
+```text
+修改订单状态机
+```
+
+可能：
+
+```text
+Impact Score = 95
+```
+
+可以根据：
+
+```text
+调用方数量
+核心流程数量
+业务规则数量
+数据模型影响
+外部接口影响
+历史修改频率
+测试覆盖
+```
+
+计算。
+
+比如：
+
+```text
+Impact Score
+
+Dependency      30
+Flow             25
+Business Rule    20
+Data             15
+External API     10
+--------------------
+Total            100
+```
+
+于是每一次 AI 修改：
+
+```text
+⚠️ 高影响修改
+
+OrderStateMachine.transition()
+
+影响：
+5个核心流程
+13个函数
+7个测试
+2个外部接口
+
+建议人工检查
+```
+
+这会极大地提升你对 Vibe Coding 的控制力。
+
+---
+
+# 二十六、甚至可以反过来帮助 Codex
+
+这就是整个系统真正形成闭环的地方。
+
+你可以让你的工具生成：
+
+```text
+PROJECT_CONTEXT.md
+```
+
+但这个文件不是普通 README。
+
+而是：
+
+```text
+Core Flows
+Architecture Rules
+Important Invariants
+Known Boundaries
+Dangerous Modules
+Recent Changes
+Current Intent
+```
+
+然后让 Codex 每次 coding 都读取它。
+
+于是形成：
+
+```text
+                ┌──────────────┐
+                │ Human Intent │
+                └───────┬──────┘
+                        ↓
+                    Codex
+                        ↓
+                     Code
+                        ↓
+              Reverse Intelligence
+                        ↓
+                 Project Model
+                        ↓
+                 Updated Context
+                        ↓
+                    Codex
+                        ↓
+                      Code
+```
+
+这就变成了一个非常漂亮的：
+
+# 正向 Coding Agent + 反向 Understanding Agent
+
+---
+
+# 二十七、这是我认为最有价值的产品闭环
+
+最终你实际上拥有两个方向：
+
+```text
+                   ┌───────────┐
+                   │   Intent  │
+                   └─────┬─────┘
+                         ↓
+                    ┌─────────┐
+                    │  Codex  │
+                    └────┬────┘
+                         ↓
+                    ┌─────────┐
+                    │  Code   │
+                    └────┬────┘
+                         ↓
+              ┌────────────────────┐
+              │ Reverse Intelligence│
+              └─────────┬──────────┘
+                        ↓
+               ┌─────────────────┐
+               │ Project Model   │
+               └────────┬────────┘
+                        ↓
+                ┌──────────────┐
+                │ Intent Check │
+                └──────┬───────┘
+                       ↓
+                     Gap
+                       ↓
+                    Human
+```
+
+所以：
+
+> **Codex负责“把意图变成代码”。**
+
+而你的系统负责：
+
+> **“把代码重新压缩成人可以理解和控制的系统模型，并不断检查它有没有偏离意图。”**
+
+这两个系统实际上是互补的。
+
+---
+
+# 二十八、如果让我真正来设计，我不会一开始做“大而全”
+
+我会分 4 个阶段。
+
+## Phase 1：先解决“我到底看不懂现在这个项目”
+
+输入：
+
+```text
+Git Repository
+```
+
+输出：
+
+```text
+Project Map
+
+├── 核心模块
+├── 核心流程
+├── 核心数据
+├── 外部依赖
+├── 关键规则
+└── 风险区域
+```
+
+先把：
+
+> **代码 → 项目心智地图**
+
+做出来。
+
+---
+
+## Phase 2：解决“代码一改，我哪里受影响”
+
+增加：
+
+```text
+git diff
+```
+
+实现：
+
+```text
+Change
+ ↓
+Symbol
+ ↓
+Dependency Graph
+ ↓
+Business Flow
+ ↓
+Rule
+```
+
+输出：
+
+```text
+本次变更：
+
+影响：
+F01
+F03
+F07
+
+高风险：
+PaymentStateMachine
+
+需要检查：
+退款流程
+订单状态
+支付超时
+```
+
+这一步完成以后，你已经解决了你说的：
+
+> “代码越来越大以后，我不知道改这个会影响什么。”
+
+---
+
+# 二十九、Phase 3 才加入“我的意图”
+
+让用户输入：
+
+```text
+我要实现：
+
+用户取消订单后，
+30分钟内可以取消，
+取消后自动释放库存，
+并通知支付系统。
+```
+
+系统把它转化为：
+
+```text
+Requirements
+
+R1 cancel window <= 30min
+R2 release inventory
+R3 notify payment
+```
+
+然后建立：
+
+```text
+Requirement
+      ↓
+Feature
+      ↓
+Flow
+      ↓
+Code
+      ↓
+Test
+```
+
+最后可以回答：
+
+```text
+R1 ❌
+R2 ✅
+R3 ✅
+```
+
+---
+
+# 三十、Phase 4 才做“架构守护”
+
+最终成为：
+
+```text
+Continuous Architecture Intelligence
+```
+
+每天：
+
+```text
+Git
+ ↓
+Diff
+ ↓
+Impact
+ ↓
+Intent Alignment
+ ↓
+Architecture Drift
+ ↓
+Risk
+ ↓
+Human Review
+```
+
+这时候它就不再是代码分析工具了。
+
+而是：
+
+# Vibe Coding 的“驾驶舱”
+
+---
+
+# 三十一、如果让我给这个系统定义一句产品定位
+
+我会定义成：
+
+> **让 AI 帮你写代码，同时让另一个 AI 始终帮你理解“现在这个项目到底变成了什么”。**
+
+甚至可以更狠一点：
+
+> **Codex 负责扩展软件复杂度，你的系统负责压缩软件认知复杂度。**
+
+这是我认为你这个想法最核心的价值。
+
+---
+
+# 三十二、我建议技术架构直接这样落
+
+```text
+                    ┌─────────────────────┐
+                    │        UI           │
+                    │                     │
+                    │ 项目地图 / 流程 / 风险 │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │   Orchestrator      │
+                    │                     │
+                    │ Reverse Agent Loop  │
+                    └──────────┬──────────┘
+                               ↓
+       ┌───────────────────────┼───────────────────────┐
+       ↓                       ↓                       ↓
+ Structure Agent         Semantic Agent         Intent Agent
+       ↓                       ↓                       ↓
+ AST/LSP/Tree-sitter      LLM reasoning          Requirements
+       ↓                       ↓                       ↓
+       └───────────────────────┼───────────────────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │ Knowledge Graph     │
+                    │                     │
+                    │ Code ↔ Flow ↔ Rule │
+                    │ Requirement ↔ Test │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │ Impact Analyzer     │
+                    └──────────┬──────────┘
+                               ↓
+                    ┌─────────────────────┐
+                    │ Verification Agent  │
+                    │                     │
+                    │ Drift / Gap / Risk  │
+                    └─────────────────────┘
+```
+
+---
+
+## 三十三、最关键的一个设计原则
+
+最后我特别强调一个东西。
+
+**不要让这个系统的核心产物是 Markdown。**
+
+Markdown 只是展示层。
+
+真正的核心应该是：
+
+```text
+Project Knowledge State
+```
+
+例如：
+
+```text
+ProjectState
+ ├── Concepts
+ ├── Flows
+ ├── Components
+ ├── Rules
+ ├── Invariants
+ ├── Requirements
+ ├── Dependencies
+ ├── Evidence
+ ├── Confidence
+ └── History
+```
+
+然后：
+
+```text
+Markdown
+Diagram
+UI
+AI Context
+Impact Report
+Intent Report
+```
+
+全部从这个 State 派生。
+
+这样当代码变化以后：
+
+```text
+Code Change
+    ↓
+Knowledge State Change
+    ↓
+所有视图自动更新
+```
+
+而不是：
+
+```text
+代码变了
+ ↓
+AI重新生成 README
+ ↓
+README 又过时了
+```
+
+这是两个完全不同的系统。
+
+---
+
+### 最后，我认为你这个想法其实可以做得比“代码理解工具”更大
+
+它最终可以成为 **Vibe Coding 的认知基础设施**：
+
+```text
+             ┌───────────────┐
+             │    人类意图    │
+             └───────┬───────┘
+                     ↓
+             ┌───────────────┐
+             │     Codex     │
+             │  正向生成代码  │
+             └───────┬───────┘
+                     ↓
+             ┌───────────────┐
+             │     Code      │
+             └───────┬───────┘
+                     ↓
+          ┌──────────────────────┐
+          │ Reverse Code Agent   │
+          │                      │
+          │ 代码→结构→流程→规则  │
+          └──────────┬───────────┘
+                     ↓
+          ┌──────────────────────┐
+          │ Project Knowledge    │
+          │       Model          │
+          └──────────┬───────────┘
+                     ↓
+          ┌──────────────────────┐
+          │ Diff / Impact / Drift│
+          │ Gap / Risk / Intent  │
+          └──────────┬───────────┘
+                     ↓
+                   人类
+                     ↓
+                  新意图
+```
+
+**这才是我认为最值得参考 Codex 的地方：不是复制 Codex 的 Coding Agent，而是复制它的 Harness 思想，然后把 Agent 的目标从“产生代码”改成“产生并维护对代码的可靠认知”。**
+
+而且 Codex 当前的实现确实非常适合作为参考样本：官方已经把 Agent Loop、上下文管理、工具系统、Session/State、协议等拆成了相对清晰的层；例如 `core` 负责核心业务逻辑，`Session` 管理模型代理的运行状态，protocol 层负责 client/agent 的异步事件通信。([OpenAI][1])
+
+**下一步最值得做的不是继续讨论概念，而是直接把这个系统的“第一版架构”定下来。**我建议下一步直接把它拆成：**数据模型（Knowledge Graph）→ Reverse Agent Loop → 代码解析器 → 增量 Diff/Impact Engine → Intent Model → UI**，并进一步映射到具体技术栈、数据库 Schema、Agent Tool 定义以及一次完整代码变更的执行时序。这样基本就可以开始动手做 MVP 了。
+
+[1]: https://openai.com/index/unrolling-the-codex-agent-loop/?utm_source=chatgpt.com "Unrolling the Codex agent loop | OpenAI"
+[2]: https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs?utm_source=chatgpt.com "codex/codex-rs/protocol/src/protocol.rs at main · openai/codex · GitHub"

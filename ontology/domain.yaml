@@ -1,0 +1,126 @@
+# ReverseCodex 项目领域本体 (Project Domain Ontology)
+# design-v2: 第二层——由示例项目（一个迷你电商 "shop"）实际推导的领域概念。
+# 说明"本项目应该被如何理解"，并作为代码→语义映射与意图校验的锚点。
+# 实际项目中可由 LLM 辅助生成候选概念，再经人工确认固化（Ontology Review）。
+
+version: 1
+layer: domain
+project: shop
+description: 迷你电商领域本体——用于演示代码→心智模型的反向推导
+
+# 领域实体（DataEntity / Component 的语义归类）
+entities:
+  - name: User
+    desc: 平台用户
+  - name: Order
+    desc: 订单
+  - name: Payment
+    desc: 支付单
+  - name: Inventory
+    desc: 库存
+  - name: Notification
+    desc: 通知
+  - name: Refund
+    desc: 退款
+
+# 核心流程（Flow）。每条 Flow 声明预期步骤（来自意图/设计），
+# 验证层据此比对代码实际实现的步骤，计算缺口。
+flows:
+  - name: OrderCreation
+    desc: 下单主流程
+    entry: "POST /order"
+    business_goal: 让用户能在 30 秒内完成下单并锁定库存
+    failure_paths:
+      - 库存不足时回滚并提示
+      - 参数非法时返回 400
+    tests:
+      - test_create_order_happy_path
+      - test_create_order_insufficient_inventory
+    steps:
+      - create_order
+      - reserve_inventory
+      - emit_order_created
+  - name: Payment
+    desc: 支付主流程
+    entry: "POST /pay"
+    business_goal: 安全完成资金收付并同步订单状态
+    failure_paths:
+      - 渠道超时则保持 PENDING 并告警
+      - 金额不符则拒绝
+    tests:
+      - test_payment_success
+      - test_payment_amount_mismatch
+    steps:
+      - create_payment
+      - call_channel
+      - transition_paid
+      - emit_payment_succeeded
+  - name: Cancellation
+    desc: 订单取消流程
+    entry: "POST /order/cancel"
+    business_goal: 在窗口内安全取消并释放资源
+    failure_paths:
+      - 超窗口则拒绝取消
+      - 已支付则需先退款
+    tests:
+      - test_cancel_within_window
+      - test_cancel_outside_window
+    steps:
+      - validate_window
+      - release_inventory
+      - close_payment
+      - send_notification
+  - name: Refund
+    desc: 退款流程
+    entry: "POST /refund"
+    business_goal: 按原路退回资金且不超过实付
+    failure_paths:
+      - 退款额超支付额则拒绝
+      - 渠道失败则重试
+    tests:
+      - test_refund_success
+      - test_refund_exceeds_paid
+    steps:
+      - validate_refund
+      - create_refund
+      - emit_refund_succeeded
+
+# 业务规则 / 不变量（Rule / Invariant）。severity 用于风险加权。
+rules:
+  - id: PaymentAmountMustMatchOrder
+    desc: 支付金额必须等于订单金额
+    severity: high
+  - id: CancelWithin30Minutes
+    desc: 订单取消需在 30 分钟时间窗内
+    severity: medium
+  - id: RefundAmountNotExceedPaid
+    desc: 退款金额不得超过实际支付金额
+    severity: high
+  - id: OrderStateTransition
+    desc: 订单状态机：禁止 CANCELLED->PAID、REFUNDED->PAID
+    severity: high
+    allow:
+      - "PENDING->PAID"
+      - "PENDING->CANCELLED"
+      - "PAID->REFUNDED"
+    forbid:
+      - "CANCELLED->PAID"
+      - "REFUNDED->PAID"
+
+# 人类意图（Intent Model）。每条需求可被代码满足/缺口校验。
+requirements:
+  - id: R1
+    text: 用户取消订单后释放库存
+    satisfied_by: [release_inventory]
+  - id: R2
+    text: 用户取消订单后关闭支付
+    satisfied_by: [close_payment]
+  - id: R3
+    text: 用户取消订单后发送通知
+    satisfied_by: [send_notification]
+  - id: R4
+    text: 取消需在 30 分钟窗口内
+    satisfied_by: [validate_window]
+  - id: R5
+    text: 退款金额不得超过支付金额
+    satisfied_by: [validate_refund]
